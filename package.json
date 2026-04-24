@@ -1,0 +1,11 @@
+{
+  "name": "bfhl-project",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Full-stack BFHL hierarchy analyzer with Express backend and vanilla frontend",
+  "scripts": {
+    "start": "npm start --prefix server",
+    "dev": "npm run dev --prefix server",
+    "install:server": "npm install --prefix server"
+  }
+}

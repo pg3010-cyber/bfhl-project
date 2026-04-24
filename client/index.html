@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BFHL Hierarchy Analyzer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #0d0d0d;
+        --surface: #1a1a1a;
+        --surface-alt: #141414;
+        --accent: #00ff99;
+        --text: #e0e0e0;
+        --muted: #9aa59f;
+        --error: #ff4d4d;
+        --border: #2a2a2a;
+        --chip-invalid: #ff4d4d;
+        --chip-duplicate: #ff9900;
+        --chip-text: #0d0d0d;
+        --shadow: rgba(0, 0, 0, 0.32);
+        --glow: rgba(0, 255, 153, 0.12);
+        --invalid-wash: rgba(255, 77, 77, 0.12);
+        --duplicate-wash: rgba(255, 153, 0, 0.12);
+        --skeleton-a: #202020;
+        --skeleton-b: #2a2a2a;
+        --json-string: #f0a500;
+        --json-number: #c792ea;
+      }
+
+      :root[data-theme="light"] {
+        --bg: #f4f4f0;
+        --surface: #ffffff;
+        --surface-alt: #f0efe9;
+        --accent: #007a4d;
+        --text: #1a1a1a;
+        --muted: #5f625e;
+        --error: #cc0000;
+        --border: #dddddd;
+        --chip-invalid: #cc0000;
+        --chip-duplicate: #cc6600;
+        --chip-text: #ffffff;
+        --shadow: rgba(0, 0, 0, 0.08);
+        --glow: rgba(0, 122, 77, 0.1);
+        --invalid-wash: rgba(204, 0, 0, 0.08);
+        --duplicate-wash: rgba(204, 102, 0, 0.08);
+        --skeleton-a: #e8e6df;
+        --skeleton-b: #d8d4ca;
+        --json-string: #f0a500;
+        --json-number: #c792ea;
+      }
+
+      * {
+        box-sizing: border-box;
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background:
+          radial-gradient(circle at top right, var(--glow), transparent 32%),
+          linear-gradient(180deg, var(--bg), var(--surface-alt));
+        color: var(--text);
+      }
+
+      body,
+      button,
+      textarea,
+      .panel,
+      .stat-card,
+      .result-pre,
+      .chip,
+      .edge-badge,
+      .empty-state,
+      .history-item,
+      .error-banner,
+      .highlight-line {
+        transition: background 0.3s, color 0.3s, border-color 0.3s;
+      }
+
+      button,
+      textarea {
+        font: inherit;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .page-shell {
+        width: min(1180px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 28px 0 40px;
+      }
+
+      .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 20px;
+        margin-bottom: 24px;
+      }
+
+      .eyebrow {
+        margin: 0 0 10px;
+        color: var(--accent);
+        text-transform: uppercase;
+        letter-spacing: 0.18em;
+        font-size: 12px;
+      }
+
+      .page-header h1 {
+        margin: 0;
+        max-width: 760px;
+        font-size: clamp(28px, 5vw, 42px);
+        line-height: 1.1;
+      }
+
+      .header-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 12px;
+      }
+
+      .edge-badge {
+        padding: 10px 14px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--surface);
+        box-shadow: 0 18px 40px var(--shadow);
+        color: var(--accent);
+        font-size: 13px;
+      }
+
+      .grid-layout {
+        display: grid;
+        grid-template-columns: minmax(320px, 0.95fr) minmax(340px, 1.05fr);
+        gap: 22px;
+      }
+
+      .panel {
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        background: linear-gradient(180deg, var(--surface), var(--surface-alt));
+        box-shadow: 0 18px 45px var(--shadow);
+        overflow: hidden;
+      }
+
+      .input-panel,
+      .response-panel,
+      .history-panel {
+        padding: 22px;
+      }
+
+      .section-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        margin-bottom: 18px;
+      }
+
+      .section-head h2 {
+        margin: 0 0 8px;
+        font-size: 18px;
+      }
+
+      .section-head p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.6;
+      }
+
+      .action-button,
+      .theme-button {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--surface);
+        color: var(--text);
+        padding: 11px 14px;
+        min-height: 44px;
+      }
+
+      .action-button:hover,
+      .theme-button:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .action-button:disabled {
+        cursor: not-allowed;
+        opacity: 0.65;
+      }
+
+      .action-button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--bg);
+        font-weight: 700;
+      }
+
+      .action-button.primary:hover {
+        color: var(--bg);
+        filter: brightness(1.04);
+      }
+
+      .button-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+
+      .button-row.compact {
+        justify-content: flex-end;
+      }
+
+      .textarea-shell {
+        position: relative;
+        min-height: 300px;
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        background: var(--surface-alt);
+        overflow: hidden;
+      }
+
+      .highlight-layer,
+      #edgesInput {
+        width: 100%;
+        min-height: 300px;
+        padding: 18px 18px 18px 0;
+        border: 0;
+        line-height: 1.6;
+        white-space: pre;
+        tab-size: 2;
+        overflow: auto;
+      }
+
+      .highlight-layer {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        color: transparent;
+      }
+
+      .highlight-line {
+        min-height: 1.6em;
+        padding-left: 18px;
+        border-left: 4px solid transparent;
+      }
+
+      .highlight-line.invalid-line {
+        border-left-color: var(--error);
+        background: linear-gradient(90deg, var(--invalid-wash), transparent 65%);
+      }
+
+      #edgesInput {
+        position: relative;
+        z-index: 1;
+        resize: vertical;
+        background: transparent;
+        color: var(--text);
+        outline: none;
+      }
+
+      #edgesInput::placeholder {
+        color: var(--muted);
+      }
+
+      .input-meta {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin: 14px 0 18px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .hint-text {
+        margin: 12px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .error-banner {
+        margin-top: 18px;
+        padding: 12px 14px;
+        border: 1px solid var(--error);
+        border-radius: 14px;
+        background: var(--invalid-wash);
+        color: var(--error);
+        font-size: 13px;
+      }
+
+      .empty-state {
+        padding: 28px;
+        border: 1px dashed var(--border);
+        border-radius: 18px;
+        background: var(--surface-alt);
+        color: var(--muted);
+        line-height: 1.8;
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+
+      .stat-card {
+        padding: 16px;
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        background: var(--surface-alt);
+      }
+
+      .stat-label {
+        margin: 0 0 10px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .stat-value {
+        margin: 0;
+        color: var(--accent);
+        font-size: clamp(22px, 4vw, 28px);
+        font-weight: 700;
+      }
+
+      .chips-area {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 18px;
+      }
+
+      .chip-block {
+        padding: 14px;
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        background: var(--surface-alt);
+      }
+
+      .chip-block h3 {
+        margin: 0 0 12px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .chip-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 32px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .chip.invalid {
+        background: var(--chip-invalid);
+        color: var(--chip-text);
+      }
+
+      .chip.duplicate {
+        background: var(--chip-duplicate);
+        color: var(--chip-text);
+      }
+
+      .chip.empty {
+        border: 1px dashed var(--border);
+        background: transparent;
+        color: var(--muted);
+      }
+
+      .result-pre {
+        margin: 0;
+        padding: 18px;
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        background: #0a0a0a;
+        color: var(--text);
+        overflow: auto;
+        line-height: 1.65;
+        min-height: 260px;
+      }
+
+      :root[data-theme="light"] .result-pre {
+        background: #f7f7f4;
+      }
+
+      .json-key {
+        color: var(--accent);
+      }
+
+      .json-string {
+        color: var(--json-string);
+      }
+
+      .json-literal {
+        color: var(--json-number);
+      }
+
+      .loading-state {
+        display: grid;
+        gap: 14px;
+      }
+
+      .skeleton-row {
+        display: grid;
+        gap: 12px;
+      }
+
+      .skeleton-stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .skeleton-card,
+      .skeleton-block {
+        border-radius: 18px;
+        background: linear-gradient(
+          90deg,
+          var(--skeleton-a) 25%,
+          var(--skeleton-b) 50%,
+          var(--skeleton-a) 75%
+        );
+        background-size: 200% 100%;
+        animation: shimmer 1.3s linear infinite;
+      }
+
+      .skeleton-card {
+        min-height: 90px;
+      }
+
+      .skeleton-block {
+        min-height: 84px;
+      }
+
+      .skeleton-block.tall {
+        min-height: 260px;
+      }
+
+      .history-panel {
+        margin-top: 22px;
+      }
+
+      details {
+        width: 100%;
+      }
+
+      summary {
+        cursor: pointer;
+        color: var(--text);
+        font-weight: 700;
+      }
+
+      .history-actions {
+        display: flex;
+        justify-content: flex-end;
+        margin: 16px 0;
+      }
+
+      .history-list {
+        display: grid;
+        gap: 10px;
+      }
+
+      .history-item {
+        width: 100%;
+        padding: 14px;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: var(--surface-alt);
+        color: var(--text);
+        text-align: left;
+      }
+
+      .history-item strong {
+        color: var(--accent);
+      }
+
+      .history-item:hover {
+        border-color: var(--accent);
+      }
+
+      .history-empty {
+        color: var(--muted);
+        padding: 10px 2px 0;
+      }
+
+      @keyframes shimmer {
+        0% {
+          background-position: 200% 0;
+        }
+
+        100% {
+          background-position: -200% 0;
+        }
+      }
+
+      @media (max-width: 960px) {
+        .grid-layout,
+        .stats-grid,
+        .chips-area,
+        .skeleton-stats {
+          grid-template-columns: 1fr;
+        }
+
+        .page-header,
+        .section-head {
+          flex-direction: column;
+        }
+
+        .header-actions {
+          align-items: stretch;
+          width: 100%;
+        }
+
+        .button-row.compact {
+          justify-content: flex-start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="page-header">
+        <div>
+          <p class="eyebrow">BFHL Hierarchy Analyzer</p>
+          <h1>Inspect edge chains, catch bad input live, and explore trees without leaving one page.</h1>
+        </div>
+        <div class="header-actions">
+          <div class="edge-badge" id="edgeBadge">Edges processed: 0</div>
+          <button class="theme-button" id="themeToggle" type="button">🌙 Dark</button>
+        </div>
+      </header>
+
+      <main class="grid-layout">
+        <section class="panel input-panel">
+          <div class="section-head">
+            <div>
+              <h2>Input</h2>
+              <p>Enter one edge per line using the <code>X-&gt;Y</code> format.</p>
+            </div>
+          </div>
+
+          <div class="textarea-shell">
+            <div class="highlight-layer" id="highlightLayer" aria-hidden="true"></div>
+            <textarea
+              id="edgesInput"
+              spellcheck="false"
+              placeholder="A->B&#10;A->C&#10;B->D"
+            ></textarea>
+          </div>
+
+          <div class="input-meta">
+            <span id="edgeCounter">0 edges entered</span>
+            <span id="validatorSummary">✓ 0 valid  ✗ 0 invalid</span>
+          </div>
+
+          <div class="button-row">
+            <button class="action-button" id="exampleButton" type="button">Load Example</button>
+            <button class="action-button" id="clearButton" type="button">Clear</button>
+            <button class="action-button primary" id="submitButton" type="button">Submit</button>
+          </div>
+
+          <p class="hint-text">Ctrl+Enter to submit</p>
+          <div class="error-banner hidden" id="errorBanner"></div>
+        </section>
+
+        <section class="panel response-panel">
+          <div class="section-head">
+            <div>
+              <h2>Response</h2>
+              <p>Switch between the ASCII hierarchy view and syntax-highlighted JSON.</p>
+            </div>
+            <div class="button-row compact">
+              <button class="action-button" id="viewToggle" type="button">Switch to JSON View</button>
+              <button class="action-button" id="copyButton" type="button" disabled>Copy Response</button>
+              <button class="action-button" id="exportButton" type="button" disabled>Export JSON</button>
+            </div>
+          </div>
+
+          <div class="loading-state hidden" id="loadingState">
+            <div class="skeleton-stats">
+              <div class="skeleton-card"></div>
+              <div class="skeleton-card"></div>
+              <div class="skeleton-card"></div>
+            </div>
+            <div class="skeleton-row">
+              <div class="skeleton-block"></div>
+              <div class="skeleton-block tall"></div>
+            </div>
+          </div>
+
+          <div class="results-state hidden" id="resultsState">
+            <div class="stats-grid">
+              <article class="stat-card">
+                <p class="stat-label">🌳 Total Trees</p>
+                <p class="stat-value" id="totalTreesValue">0</p>
+              </article>
+              <article class="stat-card">
+                <p class="stat-label">🔄 Total Cycles</p>
+                <p class="stat-value" id="totalCyclesValue">0</p>
+              </article>
+              <article class="stat-card">
+                <p class="stat-label">📏 Deepest Tree</p>
+                <p class="stat-value" id="largestTreeValue">—</p>
+              </article>
+            </div>
+
+            <div class="chips-area">
+              <section class="chip-block">
+                <h3>Invalid Entries</h3>
+                <div class="chip-wrap" id="invalidChipWrap"></div>
+              </section>
+              <section class="chip-block">
+                <h3>Duplicate Edges</h3>
+                <div class="chip-wrap" id="duplicateChipWrap"></div>
+              </section>
+            </div>
+
+            <pre class="result-pre" id="asciiView"></pre>
+            <pre class="result-pre hidden" id="jsonView"></pre>
+          </div>
+
+          <div class="empty-state" id="emptyState">
+            Submit a set of edges to see parsed hierarchies, summary stats, invalid entries, duplicate
+            edges, and the raw API response.
+          </div>
+        </section>
+      </main>
+
+      <section class="panel history-panel">
+        <details id="historyDetails">
+          <summary id="historySummary">📋 History (0)</summary>
+          <div class="history-actions">
+            <button class="action-button" id="clearHistoryButton" type="button">Clear History</button>
+          </div>
+          <div class="history-list" id="historyList"></div>
+        </details>
+      </section>
+    </div>
+
+    <script>
+      const API_BASE = "http://localhost:3001";
+      const THEME_STORAGE_KEY = "theme";
+      const HISTORY_STORAGE_KEY = "bfhl_history";
+      const EDGE_PATTERN = /^([A-Z])->([A-Z])$/;
+      const EXAMPLE_INPUT = [
+        "A->B",
+        "A->C",
+        "B->D",
+        "C->E",
+        "E->F",
+        "X->Y",
+        "Y->Z",
+        "Z->X",
+        "P->Q",
+        "Q->R",
+        "G->H",
+        "G->H",
+        "G->I",
+        "hello",
+        "1->2",
+        "A->"
+      ].join("\n");
+
+      var currentTheme = "dark";
+      var currentView = "ascii";
+      var currentResponse = null;
+      var sessionEdgeCount = 0;
+
+      var themeToggle = document.getElementById("themeToggle");
+      var edgeBadge = document.getElementById("edgeBadge");
+      var edgesInput = document.getElementById("edgesInput");
+      var highlightLayer = document.getElementById("highlightLayer");
+      var edgeCounter = document.getElementById("edgeCounter");
+      var validatorSummary = document.getElementById("validatorSummary");
+      var exampleButton = document.getElementById("exampleButton");
+      var clearButton = document.getElementById("clearButton");
+      var submitButton = document.getElementById("submitButton");
+      var errorBanner = document.getElementById("errorBanner");
+      var loadingState = document.getElementById("loadingState");
+      var resultsState = document.getElementById("resultsState");
+      var emptyState = document.getElementById("emptyState");
+      var viewToggle = document.getElementById("viewToggle");
+      var copyButton = document.getElementById("copyButton");
+      var exportButton = document.getElementById("exportButton");
+      var totalTreesValue = document.getElementById("totalTreesValue");
+      var totalCyclesValue = document.getElementById("totalCyclesValue");
+      var largestTreeValue = document.getElementById("largestTreeValue");
+      var invalidChipWrap = document.getElementById("invalidChipWrap");
+      var duplicateChipWrap = document.getElementById("duplicateChipWrap");
+      var asciiView = document.getElementById("asciiView");
+      var jsonView = document.getElementById("jsonView");
+      var historySummary = document.getElementById("historySummary");
+      var historyList = document.getElementById("historyList");
+      var clearHistoryButton = document.getElementById("clearHistoryButton");
+
+      // === THEME ===
+      function applyTheme(theme) {
+        currentTheme = theme === "light" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", currentTheme);
+        themeToggle.textContent = currentTheme === "light" ? "☀ Light" : "🌙 Dark";
+        localStorage.setItem(THEME_STORAGE_KEY, currentTheme);
+      }
+
+      function restoreTheme() {
+        applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || "dark");
+      }
+
+      themeToggle.addEventListener("click", function () {
+        applyTheme(currentTheme === "dark" ? "light" : "dark");
+      });
+
+      restoreTheme();
+
+      // === INPUT HANDLING ===
+      function getParsedInput() {
+        return edgesInput.value
+          .split(/\r?\n/)
+          .map(function (line) {
+            return normalizeEdgeLine(line);
+          })
+          .filter(function (line) {
+            return line.length > 0;
+          });
+      }
+
+      function updateEdgeCounter() {
+        var count = getParsedInput().length;
+        edgeCounter.textContent = count + (count === 1 ? " edge entered" : " edges entered");
+      }
+
+      function updateSessionEdgeBadge() {
+        edgeBadge.textContent = "Edges processed: " + sessionEdgeCount;
+      }
+
+      function showError(message) {
+        errorBanner.textContent = message;
+        errorBanner.classList.remove("hidden");
+      }
+
+      function clearError() {
+        errorBanner.textContent = "";
+        errorBanner.classList.add("hidden");
+      }
+
+      function setLoadingState(isLoading) {
+        submitButton.disabled = isLoading;
+        submitButton.textContent = isLoading ? "Processing..." : "Submit";
+        loadingState.classList.toggle("hidden", !isLoading);
+
+        if (isLoading) {
+          resultsState.classList.add("hidden");
+          emptyState.classList.add("hidden");
+        } else if (!currentResponse) {
+          emptyState.classList.remove("hidden");
+        }
+      }
+
+      function clearResults() {
+        currentResponse = null;
+        currentView = "ascii";
+        totalTreesValue.textContent = "0";
+        totalCyclesValue.textContent = "0";
+        largestTreeValue.textContent = "—";
+        invalidChipWrap.innerHTML = "";
+        duplicateChipWrap.innerHTML = "";
+        asciiView.textContent = "";
+        jsonView.innerHTML = "";
+        resultsState.classList.add("hidden");
+        emptyState.classList.remove("hidden");
+        loadingState.classList.add("hidden");
+        copyButton.disabled = true;
+        exportButton.disabled = true;
+        viewToggle.textContent = "Switch to JSON View";
+        asciiView.classList.remove("hidden");
+        jsonView.classList.add("hidden");
+        clearError();
+      }
+
+      function fillExampleInput() {
+        edgesInput.value = EXAMPLE_INPUT;
+        updateLiveValidator();
+        clearError();
+      }
+
+      function clearAll() {
+        edgesInput.value = "";
+        updateLiveValidator();
+        clearResults();
+      }
+
+      function submitFromKeyboard(event) {
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+          event.preventDefault();
+          submitRequest();
+        }
+      }
+
+      exampleButton.addEventListener("click", fillExampleInput);
+      clearButton.addEventListener("click", clearAll);
+      submitButton.addEventListener("click", submitRequest);
+      edgesInput.addEventListener("keydown", submitFromKeyboard);
+      edgesInput.addEventListener("input", function () {
+        updateLiveValidator();
+        clearError();
+      });
+
+      // === LIVE VALIDATOR ===
+      function evaluateLine(line) {
+        var trimmed = normalizeEdgeLine(line);
+
+        if (!trimmed) {
+          return {
+            isEmpty: true,
+            isValid: false
+          };
+        }
+
+        var match = trimmed.match(EDGE_PATTERN);
+
+        if (!match) {
+          return {
+            isEmpty: false,
+            isValid: false
+          };
+        }
+
+        return {
+          isEmpty: false,
+          isValid: match[1] !== match[2]
+        };
+      }
+
+      function normalizeEdgeLine(line) {
+        return String(line).trim().replace(/\u2192/g, "->");
+      }
+
+      function escapeHtml(value) {
+        return value
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function renderHighlightLayer() {
+        var lines = edgesInput.value.split(/\r?\n/);
+
+        if (lines.length === 1 && lines[0] === "") {
+          highlightLayer.innerHTML = '<div class="highlight-line">&nbsp;</div>';
+          return;
+        }
+
+        highlightLayer.innerHTML = lines
+          .map(function (line) {
+            var evaluation = evaluateLine(line);
+            var lineClass = evaluation.isEmpty || evaluation.isValid ? "" : " invalid-line";
+            var content = line.length > 0 ? escapeHtml(line) : "&nbsp;";
+            return '<div class="highlight-line' + lineClass + '">' + content + "</div>";
+          })
+          .join("");
+      }
+
+      function updateLiveValidator() {
+        var validCount = 0;
+        var invalidCount = 0;
+        var lines = edgesInput.value.split(/\r?\n/);
+
+        lines.forEach(function (line) {
+          var evaluation = evaluateLine(line);
+
+          if (evaluation.isEmpty) {
+            return;
+          }
+
+          if (evaluation.isValid) {
+            validCount += 1;
+          } else {
+            invalidCount += 1;
+          }
+        });
+
+        renderHighlightLayer();
+        updateEdgeCounter();
+        validatorSummary.textContent = "✓ " + validCount + " valid  ✗ " + invalidCount + " invalid";
+        highlightLayer.scrollTop = edgesInput.scrollTop;
+        highlightLayer.scrollLeft = edgesInput.scrollLeft;
+      }
+
+      edgesInput.addEventListener("scroll", function () {
+        highlightLayer.scrollTop = edgesInput.scrollTop;
+        highlightLayer.scrollLeft = edgesInput.scrollLeft;
+      });
+
+      // === API ===
+      function submitRequest() {
+        var inputArray = getParsedInput();
+
+        if (inputArray.length === 0) {
+          showError("Enter at least one edge before submitting.");
+          return;
+        }
+
+        clearError();
+        setLoadingState(true);
+        sessionEdgeCount += inputArray.length;
+        updateSessionEdgeBadge();
+
+        fetch((API_BASE || "") + "/bfhl", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            data: inputArray
+          })
+        })
+          .then(function (response) {
+            return response.json().then(function (payload) {
+              if (!response.ok) {
+                throw new Error(payload.error || "Request failed.");
+              }
+
+              return payload;
+            });
+          })
+          .then(function (payload) {
+            currentResponse = payload;
+            renderResponse(payload);
+            persistHistory(inputArray, payload);
+          })
+          .catch(function (error) {
+            clearResults();
+            showError(error.message || "Unable to reach the API.");
+          })
+          .finally(function () {
+            setLoadingState(false);
+          });
+      }
+
+      // === RENDER ===
+      function renderResponse(payload) {
+        totalTreesValue.textContent = String(payload.summary.total_trees);
+        totalCyclesValue.textContent = String(payload.summary.total_cycles);
+        largestTreeValue.textContent = payload.summary.largest_tree_root || "—";
+        renderChips(invalidChipWrap, payload.invalid_entries, "invalid");
+        renderChips(duplicateChipWrap, payload.duplicate_edges, "duplicate");
+        asciiView.textContent = buildAsciiOutput(payload.hierarchies);
+        jsonView.innerHTML = syntaxHighlightJson(payload);
+        resultsState.classList.remove("hidden");
+        emptyState.classList.add("hidden");
+        copyButton.disabled = false;
+        exportButton.disabled = false;
+        updateView();
+      }
+
+      function renderChips(container, values, type) {
+        if (!values || values.length === 0) {
+          container.innerHTML = '<span class="chip empty">None</span>';
+          return;
+        }
+
+        container.innerHTML = values
+          .map(function (value) {
+            return '<span class="chip ' + type + '">' + escapeHtml(value) + "</span>";
+          })
+          .join("");
+      }
+
+      function buildAsciiOutput(hierarchies) {
+        if (!hierarchies || hierarchies.length === 0) {
+          return "No hierarchies were produced.";
+        }
+
+        return hierarchies
+          .map(function (hierarchy) {
+            if (hierarchy.has_cycle) {
+              return "⚠ CYCLE DETECTED\n└── root: " + hierarchy.root;
+            }
+
+            return renderAsciiTree(hierarchy.root, hierarchy.tree[hierarchy.root] || {});
+          })
+          .join("\n\n");
+      }
+
+      function renderAsciiTree(root, branch) {
+        var lines = [root];
+        appendAsciiLines(lines, branch, "");
+        return lines.join("\n");
+      }
+
+      function appendAsciiLines(lines, branch, prefix) {
+        var children = Object.keys(branch);
+
+        children.forEach(function (child, index) {
+          var isLast = index === children.length - 1;
+          var connector = isLast ? "└── " : "├── ";
+          var nextPrefix = prefix + (isLast ? "    " : "│   ");
+          lines.push(prefix + connector + child);
+          appendAsciiLines(lines, branch[child], nextPrefix);
+        });
+      }
+
+      function syntaxHighlightJson(payload) {
+        var json = escapeHtml(JSON.stringify(payload, null, 2));
+
+        return json.replace(
+          /("(\\u[\da-fA-F]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+\-]?\d+)?)/g,
+          function (match) {
+            if (/:$/.test(match)) {
+              return '<span class="json-key">' + match + "</span>";
+            }
+
+            if (/^"/.test(match)) {
+              return '<span class="json-string">' + match + "</span>";
+            }
+
+            return '<span class="json-literal">' + match + "</span>";
+          }
+        );
+      }
+
+      function updateView() {
+        var showAscii = currentView === "ascii";
+        asciiView.classList.toggle("hidden", !showAscii);
+        jsonView.classList.toggle("hidden", showAscii);
+        viewToggle.textContent = showAscii ? "Switch to JSON View" : "Switch to ASCII View";
+      }
+
+      function copyResponse() {
+        if (!currentResponse) {
+          return;
+        }
+
+        navigator.clipboard
+          .writeText(JSON.stringify(currentResponse, null, 2))
+          .then(function () {
+            copyButton.textContent = "✓ Copied!";
+            window.setTimeout(function () {
+              copyButton.textContent = "Copy Response";
+            }, 2000);
+          })
+          .catch(function () {
+            showError("Clipboard copy failed in this browser context.");
+          });
+      }
+
+      function exportResponse() {
+        if (!currentResponse) {
+          return;
+        }
+
+        var blob = new Blob([JSON.stringify(currentResponse, null, 2)], {
+          type: "application/json"
+        });
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = "response_" + Date.now() + ".json";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }
+
+      viewToggle.addEventListener("click", function () {
+        if (!currentResponse) {
+          return;
+        }
+
+        currentView = currentView === "ascii" ? "json" : "ascii";
+        updateView();
+      });
+
+      copyButton.addEventListener("click", copyResponse);
+      exportButton.addEventListener("click", exportResponse);
+
+      // === HISTORY ===
+      function readHistory() {
+        try {
+          return JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || "[]");
+        } catch (error) {
+          return [];
+        }
+      }
+
+      function writeHistory(historyItems) {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(historyItems));
+      }
+
+      function persistHistory(inputArray, response) {
+        var nextHistory = [
+          {
+            timestamp: new Date().toISOString(),
+            inputArray: inputArray,
+            response: response
+          }
+        ].concat(readHistory())
+          .slice(0, 5);
+
+        writeHistory(nextHistory);
+        renderHistory();
+      }
+
+      function renderHistory() {
+        var historyItems = readHistory();
+
+        historySummary.textContent = "📋 History (" + historyItems.length + ")";
+
+        if (historyItems.length === 0) {
+          historyList.innerHTML = '<p class="history-empty">No previous API calls stored yet.</p>';
+          return;
+        }
+
+        historyList.innerHTML = historyItems
+          .map(function (item, index) {
+            var timestamp = new Date(item.timestamp).toLocaleString();
+            var edgesSubmitted = item.inputArray.length;
+            var largestRoot = item.response.summary.largest_tree_root || "—";
+            return (
+              '<button class="history-item" type="button" data-history-index="' +
+              index +
+              '">' +
+              escapeHtml(timestamp) +
+              " | " +
+              edgesSubmitted +
+              " edges submitted | " +
+              "<strong>" +
+              escapeHtml(largestRoot) +
+              "</strong>" +
+              "</button>"
+            );
+          })
+          .join("");
+      }
+
+      function loadHistoryItem(index) {
+        var historyItems = readHistory();
+        var selectedItem = historyItems[index];
+
+        if (!selectedItem) {
+          return;
+        }
+
+        edgesInput.value = selectedItem.inputArray.join("\n");
+        updateLiveValidator();
+        currentResponse = selectedItem.response;
+        currentView = "ascii";
+        clearError();
+        renderResponse(selectedItem.response);
+      }
+
+      function clearHistory() {
+        writeHistory([]);
+        renderHistory();
+      }
+
+      historyList.addEventListener("click", function (event) {
+        var trigger = event.target.closest("[data-history-index]");
+
+        if (!trigger) {
+          return;
+        }
+
+        loadHistoryItem(Number(trigger.getAttribute("data-history-index")));
+      });
+
+      clearHistoryButton.addEventListener("click", clearHistory);
+
+      updateSessionEdgeBadge();
+      updateLiveValidator();
+      clearResults();
+      renderHistory();
+    </script>
+  </body>
+</html>
